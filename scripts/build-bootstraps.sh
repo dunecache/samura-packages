@@ -308,7 +308,7 @@ Available command_options:
 
 
 The package name/prefix that the bootstrap is built for is defined by
-TERMUX_APP_PACKAGE in 'scrips/properties.sh'. It defaults to 'com.termux'.
+TERMUX_APP_PACKAGE in 'scrips/properties.sh'. It defaults to 'dev.samura'.
 If package name is changed, make sure to run
 `./scripts/run-docker.sh ./clean.sh` or pass '-f' to force rebuild of packages.
 
@@ -422,47 +422,32 @@ main() {
 		PACKAGES=()
 		EXTRACTED_PACKAGES=()
 
-		# Package manager.
-		if ! ${BOOTSTRAP_ANDROID10_COMPATIBLE}; then
-			PACKAGES+=("apt")
-		fi
-
-		# Core utilities.
-		PACKAGES+=("bash") # Used by `termux-bootstrap-second-stage.sh`
-		PACKAGES+=("libbz2")
-		if ! ${BOOTSTRAP_ANDROID10_COMPATIBLE}; then
-			PACKAGES+=("command-not-found")
-		else
-			PACKAGES+=("proot")
-		fi
-		PACKAGES+=("coreutils")
+		# Seed packages needed by the statically linked OpenCode binary
+		# and its helpers (python proxy/watchdog), plus apt/dpkg for a
+		# future install feature (shipped with no sources enabled, see
+		# below). This is not the full closure: dependencies of these
+		# packages are pulled in automatically; do not list them here.
+		PACKAGES+=("bash")
 		PACKAGES+=("dash")
+		PACKAGES+=("coreutils")
 		PACKAGES+=("diffutils")
 		PACKAGES+=("findutils")
-		PACKAGES+=("gawk")
 		PACKAGES+=("grep")
-		PACKAGES+=("gzip")
-		PACKAGES+=("less")
-		PACKAGES+=("procps")
-		PACKAGES+=("psmisc")
 		PACKAGES+=("sed")
 		PACKAGES+=("tar")
+		PACKAGES+=("gzip")
+		PACKAGES+=("procps")
+		PACKAGES+=("libbz2")
 		PACKAGES+=("termux-core")
 		PACKAGES+=("termux-exec")
-		PACKAGES+=("termux-keyring")
-		PACKAGES+=("termux-tools")
-		PACKAGES+=("util-linux")
-
-		# Additional.
-		PACKAGES+=("ed")
-		PACKAGES+=("debianutils")
-		PACKAGES+=("dos2unix")
-		PACKAGES+=("inetutils")
-		PACKAGES+=("lsof")
-		PACKAGES+=("nano")
-		PACKAGES+=("net-tools")
+		PACKAGES+=("ca-certificates")
+		PACKAGES+=("git")
+		PACKAGES+=("ripgrep")
 		PACKAGES+=("patch")
 		PACKAGES+=("unzip")
+		PACKAGES+=("python")
+		PACKAGES+=("util-linux")
+		PACKAGES+=("apt")
 
 		# Handle additional packages.
 		for add_pkg in "${ADDITIONAL_PACKAGES[@]}"; do
@@ -481,6 +466,16 @@ main() {
 
 		# Extract all debs.
 		extract_debs "$TERMUX_ARCH" || return $?
+
+		# Ship apt with no repositories enabled. Official Termux debs are
+		# built for com.termux, not this fork's prefix, so enabled sources
+		# would promise packages whose compiled-in paths do not match.
+		# Re-enable only with a repository built for this prefix.
+		for sources_list in "${BOOTSTRAP_ROOTFS}/${TERMUX_PREFIX}/etc/apt/sources.list" "${BOOTSTRAP_ROOTFS}/${TERMUX_PREFIX}/etc/apt/sources.list.d/"*.list; do
+			[ -f "$sources_list" ] || continue
+			sed -i -E 's/^deb(-src)?([[:space:]])/# deb\1\2/' "$sources_list"
+		done
+		unset sources_list
 
 		# Add termux bootstrap second stage files
 		add_termux_bootstrap_second_stage_files "$package_arch"
