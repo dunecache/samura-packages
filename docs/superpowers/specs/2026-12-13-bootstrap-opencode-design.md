@@ -164,7 +164,20 @@ them automatically.
      whole closure (curl, dialog, gawk, psmisc, termux-am, ...) even
      though termux-tools is not in the seed list. `TERMUX_PKG_RECOMMENDS`
      is unchanged (recommends are not built).
-4. No other file changes. `scripts/bootstrap/termux-bootstrap-second-stage.sh`
+4. `.github/workflows/build-bootstrap-opencode.yml` (new)
+   - Manual-dispatch-only workflow (`workflow_dispatch`, no push/PR
+     triggers) on `ubuntu-26.04`: loads the Docker builder image, frees
+     disk space, runs the exact build command above, audits the zip
+     (required files present, `bin/termux-info` absent, apt sources
+     commented), and uploads `bootstrap-aarch64.zip` as an artifact.
+     This exists because the upstream `bootstrap_archives.yml` only
+     runs on schedule/manual dispatch in `termux/termux-packages`
+     itself and builds from published debs, while a local build on the
+     `com.termux` Termux device is blocked (no Docker, hardcoded
+     `/home/builder/...` paths in `build-bootstraps.sh`, apt/libbz2
+     refuse on-device builds, and the `dev.samura` prefix is not
+     writable from that app).
+5. No other file changes. `scripts/bootstrap/termux-bootstrap-second-stage.sh`
    is untouched: with dpkg present, its `dpkg --version` call succeeds
    and postinst scripts run as upstream intends.
 
@@ -187,7 +200,10 @@ Unchanged from the user's specification.
   built zip exceeding this set are expected closure, not a failure.
 - Confirm the sources-disable step exists in `build-bootstraps.sh` and
   that `extract_debs`/second-stage generation blocks are unchanged.
-- `git diff` review: only the three files above change.
+- `git diff` review: only the files above change.
+- Workflow file parses as YAML and contains the audit step (the audit
+  itself runs in CI on dispatch; locally only its shell logic can be
+  syntax-checked with `bash -n` on the extracted script).
 - Run the build command above where Docker is available. This Termux
   device environment may lack Docker; if the build cannot run here,
   report that honestly rather than claiming success.

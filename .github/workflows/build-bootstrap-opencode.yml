@@ -1,0 +1,62 @@
+name: Build OpenCode bootstrap (dev.samura)
+
+# Manual-only build of the fork's OpenCode bootstrap zip. The upstream
+# bootstrap_archives.yml workflow never triggers on push/PR and is
+# guarded to the termux/termux-packages repository, so this fork needs
+# its own dispatchable workflow to build bootstrap-aarch64.zip from
+# local package sources via the Docker builder image.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    permissions:
+      contents: read # actions/checkout and actions/upload-artifact need no write access
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    steps:
+      - name: Git clone
+        uses: actions/checkout@v7
+
+      - name: Load Docker image
+        run: |
+          ./scripts/run-docker.sh true
+
+      - name: Free additional disk space
+        run: |
+          ./scripts/free-space.sh
+
+      - name: Build bootstrap archive
+        run: |
+          ./scripts/run-docker.sh ./scripts/build-bootstraps.sh --architectures aarch64 -f
+
+      - name: Audit bootstrap archive
+        run: |
+          test -f bootstrap-aarch64.zip
+          unzip -Z1 bootstrap-aarch64.zip > bootstrap-listing.txt
+          for f in bin/bash bin/sh bin/git bin/rg bin/python3 bin/flock bin/apt bin/dpkg etc/tls/cert.pem etc/apt/sources.list var/lib/dpkg/status etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh etc/profile.d/01-termux-bootstrap-second-stage-fallback.sh; do
+            grep -qx "$f" bootstrap-listing.txt || { echo "MISSING $f"; exit 1; }
+          done
+          if grep -qx "bin/termux-info" bootstrap-listing.txt; then
+            echo "LEAKED bin/termux-info (termux-tools closure)"
+            exit 1
+          fi
+          if unzip -p bootstrap-aarch64.zip etc/apt/sources.list | grep -E '^deb(-src)?[[:space:]]'; then
+            echo "apt sources are enabled in the bootstrap"
+            exit 1
+          fi
+          echo "bootstrap-aarch64.zip audit passed"
+
+      - name: Store bootstrap archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: bootstrap-aarch64-${{ github.sha }}
+          path: bootstrap-aarch64.zip
+          if-no-files-found: error
