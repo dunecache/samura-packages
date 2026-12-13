@@ -229,8 +229,9 @@ add_termux_bootstrap_second_stage_files() {
 
 }
 
-# Final stage: generate bootstrap archive and place it to current
-# working directory.
+# Final stage: generate bootstrap archive and place it to the output
+# directory. The restricted Docker AppArmor profile only allows writes
+# under output/ in the mounted repo, so the repo root is not writable.
 # Information about symlinks is stored in file SYMLINKS.txt.
 create_bootstrap_archive() {
 
@@ -246,7 +247,8 @@ create_bootstrap_archive() {
 		zip -r9 "${BOOTSTRAP_TMPDIR}/bootstrap-${1}.zip" ./*
 	)
 
-	mv -f "${BOOTSTRAP_TMPDIR}/bootstrap-${1}.zip" "$TERMUX_PACKAGES_DIRECTORY/"
+	mkdir -p "$TERMUX_BUILT_DEBS_DIRECTORY"
+	mv -f "${BOOTSTRAP_TMPDIR}/bootstrap-${1}.zip" "$TERMUX_BUILT_DEBS_DIRECTORY/" || return 1
 
 	echo "[*] Finished successfully (${1})."
 
