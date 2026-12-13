@@ -1,0 +1,56 @@
+name: Repack Hope bionic OpenCode (dev.samura)
+
+# Manual-only repack: fetch one pinned Hope2333 opencode-termux release
+# asset, verify it against upstream SHA256SUMS.txt, extract the bionic
+# binary + shim, and publish a clean versioned zip as a release asset
+# in THIS repo. See docs/superpowers/specs/2026-12-13-bionic-opencode-backend-design.md §2.
+# Any assertion failure in the repack script aborts before publishing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      hope_tag:
+        description: Hope2333 opencode-termux release tag
+        required: true
+        default: Push261128
+        type: string
+      opencode_ver:
+        description: OpenCode version (deb asset version)
+        required: true
+        default: "2.3.2"
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  repack:
+    permissions:
+      contents: write # gh release create/upload needs write access
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Git clone
+        uses: actions/checkout@v7
+
+      - name: Repack pinned Hope package
+        env:
+          HOPE_TAG: ${{ inputs.hope_tag }}
+          OPENCODE_VER: ${{ inputs.opencode_ver }}
+          OUT_DIR: ${{ github.workspace }}/dist
+        run: ./scripts/repack-hope-opencode.sh
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE_VER: ${{ inputs.opencode_ver }}
+        run: |
+          TAG="opencode-bionic-${OPENCODE_VER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "OpenCode bionic ${OPENCODE_VER}" --notes "Repacked from pinned Hope2333/opencode-termux release. Contains bin/opencode and lib/opencode/libopencode-crhandler.so; see SHA256SUMS."
+          fi
