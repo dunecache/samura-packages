@@ -160,9 +160,7 @@ chmod 0755 "$STAGE/bin/opencode"
 chmod 0644 "$STAGE/lib/opencode/${SHIM_NAME}"
 
 ZIP_PATH="$WORK/$ZIP_NAME"
-if command -v zip >/dev/null 2>&1; then
-  ( cd "$STAGE" && zip -X -q "$ZIP_PATH" bin/opencode "lib/opencode/${SHIM_NAME}" ) || fail "zip failed"
-elif command -v python3 >/dev/null 2>&1; then
+if command -v python3 >/dev/null 2>&1; then
   STAGE_DIR="$STAGE" ZIP_PATH="$ZIP_PATH" SHIM_NAME="$SHIM_NAME" python3 - <<'PYEOF' || fail "python3 zip fallback failed"
 import os, zipfile
 stage = os.environ["STAGE_DIR"]
@@ -170,14 +168,14 @@ out = os.environ["ZIP_PATH"]
 entries = [("bin/opencode", 0o755), (f"lib/opencode/{os.environ['SHIM_NAME']}", 0o644)]
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name, mode in entries:
-        info = zipfile.ZipInfo(name)
+        info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
         info.create_system = 3
         info.external_attr = mode << 16
         with open(os.path.join(stage, name), "rb") as fh:
             z.writestr(info, fh.read())
 PYEOF
 else
-  fail "neither zip nor python3 available to build zip"
+  fail "python3 required to build zip deterministically"
 fi
 
 # Verify zip entry names + unix modes before publishing anything.
