@@ -397,7 +397,12 @@ main() {
 		termux_step_handle_buildarch
 
 		if [[ $FORCE_BUILD_PACKAGES == "1" ]]; then
-			rm -f "$TERMUX_BUILT_PACKAGES_DIRECTORY_FOR_ARCH"/*
+			# TERMUX_BUILT_PACKAGES_DIRECTORY_FOR_ARCH was removed when arch
+			# switching moved to termux_step_handle_buildarch; built markers
+			# now live in the single TERMUX_BUILT_PACKAGES_DIRECTORY (see
+			# termux_step_setup_variables). Guard against an empty value so
+			# this can never expand to `rm -f /*`.
+			[ -n "$TERMUX_BUILT_PACKAGES_DIRECTORY" ] && rm -f "$TERMUX_BUILT_PACKAGES_DIRECTORY"/*
 			rm -f "$TERMUX_BUILT_DEBS_DIRECTORY"/*
 		fi
 
