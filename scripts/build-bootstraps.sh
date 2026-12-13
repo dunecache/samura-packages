@@ -471,9 +471,18 @@ main() {
 		# built for com.termux, not this fork's prefix, so enabled sources
 		# would promise packages whose compiled-in paths do not match.
 		# Re-enable only with a repository built for this prefix.
-		for sources_list in "${BOOTSTRAP_ROOTFS}/${TERMUX_PREFIX}/etc/apt/sources.list" "${BOOTSTRAP_ROOTFS}/${TERMUX_PREFIX}/etc/apt/sources.list.d/"*.list; do
+		for sources_list in "${BOOTSTRAP_ROOTFS}/${TERMUX_PREFIX}/etc/apt/sources.list" "${BOOTSTRAP_ROOTFS}/${TERMUX_PREFIX}/etc/apt/sources.list.d/"*.list "${BOOTSTRAP_ROOTFS}/${TERMUX_PREFIX}/etc/apt/sources.list.d/"*.sources; do
 			[ -f "$sources_list" ] || continue
-			sed -i -E 's/^deb(-src)?([[:space:]])/# deb\1\2/' "$sources_list"
+			case "$sources_list" in
+				*.sources)
+					# deb822 format has no per-line repo entries to comment;
+					# commenting the whole file disables every stanza.
+					sed -i 's/^/# /' "$sources_list"
+					;;
+				*)
+					sed -i -E 's/^[[:space:]]*deb(-src)?([[:space:]]|$)/# deb\1\2/' "$sources_list"
+					;;
+			esac
 		done
 		unset sources_list
 

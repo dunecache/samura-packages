@@ -39,22 +39,50 @@ jobs:
 
       - name: Audit bootstrap archive
         run: |
+          command -v unzip >/dev/null || { echo "unzip not found on runner"; exit 1; }
           test -f bootstrap-aarch64.zip
-          unzip -Z1 bootstrap-aarch64.zip > bootstrap-listing.txt
+          audit_dir="$(mktemp -d)"
+          unzip -q bootstrap-aarch64.zip -d "$audit_dir"
+          # create_bootstrap_archive strips symlinks from the zip and
+          # records them in SYMLINKS.txt as "<target>←<link>" entries.
+          # Restore them so presence checks see bin/sh, bin/python3 etc.
+          # as they will exist on device after extraction.
+          if [ -f "$audit_dir/SYMLINKS.txt" ]; then
+            while IFS= read -r entry; do
+              [ -n "$entry" ] || continue
+              link_target="${entry%%←*}"
+              link_path="${entry##*←}"
+              link_path="${link_path#./}"
+              mkdir -p "$audit_dir/$(dirname "$link_path")"
+              ln -sfn "$link_target" "$audit_dir/$link_path"
+            done < "$audit_dir/SYMLINKS.txt"
+          fi
           for f in bin/bash bin/sh bin/git bin/rg bin/python3 bin/flock bin/apt bin/dpkg etc/tls/cert.pem etc/apt/sources.list var/lib/dpkg/status etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh etc/profile.d/01-termux-bootstrap-second-stage-fallback.sh; do
-            grep -qx "$f" bootstrap-listing.txt || { echo "MISSING $f"; exit 1; }
+            [ -e "$audit_dir/$f" ] || [ -L "$audit_dir/$f" ] || { echo "MISSING $f"; exit 1; }
           done
-          if grep -qx "bin/termux-info" bootstrap-listing.txt; then
+          if [ -e "$audit_dir/bin/termux-info" ] || [ -L "$audit_dir/bin/termux-info" ]; then
             echo "LEAKED bin/termux-info (termux-tools closure)"
             exit 1
           fi
-          if unzip -p bootstrap-aarch64.zip etc/apt/sources.list | grep -E '^deb(-src)?[[:space:]]'; then
-            echo "apt sources are enabled in the bootstrap"
-            exit 1
-          fi
+          for sources_file in "$audit_dir/etc/apt/sources.list" "$audit_dir/etc/apt/sources.list.d/"*.list; do
+            [ -f "$sources_file" ] || continue
+            if grep -Eq '^[[:space:]]*deb(-src)?([[:space:]]|$)' "$sources_file"; then
+              echo "enabled apt source line in $sources_file:"
+              grep -En '^[[:space:]]*deb(-src)?([[:space:]]|$)' "$sources_file"
+              exit 1
+            fi
+          done
+          for sources_file in "$audit_dir/etc/apt/sources.list.d/"*.sources; do
+            [ -f "$sources_file" ] || continue
+            if grep -qE '^[^#[:space:]]' "$sources_file"; then
+              echo "enabled deb822 apt source present: $sources_file"
+              exit 1
+            fi
+          done
           echo "bootstrap-aarch64.zip audit passed"
 
       - name: Store bootstrap archive
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: bootstrap-aarch64-${{ github.sha }}

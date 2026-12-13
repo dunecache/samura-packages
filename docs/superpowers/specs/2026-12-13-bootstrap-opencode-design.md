@@ -151,7 +151,9 @@ them automatically.
      stays unchanged.
    - After `extract_debs` in the per-arch loop, disable apt sources in
      the bootstrap rootfs: comment out every enabled `deb`/`deb-src`
-     line in `etc/apt/sources.list` and any `etc/apt/sources.list.d/*.list`
+     line (including leading-whitespace forms apt accepts) in
+     `etc/apt/sources.list` and any `etc/apt/sources.list.d/*.list`, and
+     comment out whole deb822 `etc/apt/sources.list.d/*.sources` files
      (files that exist; the apt package writes the official
      `com.termux` repo into `sources.list` at
      `packages/apt/build.sh:74-80`, so it must be disabled here rather
@@ -214,7 +216,11 @@ Unchanged from the user's specification.
   script and the `profile.d` fallback;
   absent — `bin/termux-info` (termux-tools marker);
   sources — `etc/apt/sources.list` present with no enabled
-  `deb`/`deb-src` line (every repo line commented).
+  `deb`/`deb-src` line (every repo line commented, leading-whitespace
+  forms included) and no enabled deb822 `*.sources` stanza. Presence is
+  judged after restoring the zip's `SYMLINKS.txt` symlinks (e.g.
+  `bin/sh`, `bin/python3` exist only as `SYMLINKS.txt` entries in the
+  zip), as the workflow audit does.
 
 ## Constraints / left to the builder
 
