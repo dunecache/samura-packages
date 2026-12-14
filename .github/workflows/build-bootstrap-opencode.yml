@@ -8,6 +8,12 @@ name: Build OpenCode bootstrap (dev.samura)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to publish (e.g. bootstrap-dev.samura-1)"
+        required: true
+        default: "bootstrap-dev.samura-1"
+        type: string
 
 permissions: {}
 
@@ -18,7 +24,7 @@ concurrency:
 jobs:
   build:
     permissions:
-      contents: read # actions/checkout and actions/upload-artifact need no write access
+      contents: write # publish the bootstrap release asset
     runs-on: ubuntu-26.04
     timeout-minutes: 240
     steps:
@@ -80,6 +86,25 @@ jobs:
             fi
           done
           echo "bootstrap-aarch64.zip audit passed"
+
+      - name: Publish bootstrap release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp output/bootstrap-aarch64.zip dist/
+          (cd dist && sha256sum bootstrap-aarch64.zip > SHA256SUMS)
+          cat dist/SHA256SUMS
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/bootstrap-aarch64.zip dist/SHA256SUMS --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" dist/bootstrap-aarch64.zip dist/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Samura bootstrap $RELEASE_TAG" \
+              --notes "Stripped dev.samura bootstrap (aarch64, 21 seeds). Consumed by samura-app at build time; verify with SHA256SUMS before use."
+          fi
 
       - name: Store bootstrap archive
         if: always()
