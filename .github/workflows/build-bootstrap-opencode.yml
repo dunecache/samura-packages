@@ -113,6 +113,18 @@ jobs:
               --notes "Stripped dev.samura bootstrap (aarch64, 21 seeds). Consumed by samura-app at build time; verify with SHA256SUMS before use."
           fi
 
+      - name: Update manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMPONENT: bootstrap
+          VERSION: ${{ inputs.release_tag }}
+          COMPONENT_URL: https://github.com/${{ github.repository }}/releases/download/${{ inputs.release_tag }}/bootstrap-aarch64.zip
+        run: |
+          set -euo pipefail
+          SHA256="$(cut -d' ' -f1 dist/SHA256SUMS)"
+          SIZE="$(stat -c %s dist/bootstrap-aarch64.zip)"
+          SHA256="$SHA256" SIZE="$SIZE" ./scripts/publish-manifest.sh
+
       - name: Store bootstrap archive
         if: always()
         uses: actions/upload-artifact@v7

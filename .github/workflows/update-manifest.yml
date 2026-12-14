@@ -1,0 +1,60 @@
+name: Update samura manifest (manual)
+
+# Manual seeding/repair of the fixed-channel update manifest (#12).
+# Normal operation: the repack and bootstrap workflows update their own
+# component entry after publishing. This workflow exists to seed an
+# entry for an already-published release (e.g. bootstrap after #8,
+# whose run predates the manifest step) or to repair the channel.
+
+on:
+  workflow_dispatch:
+    inputs:
+      component:
+        description: Component to update
+        required: true
+        type: choice
+        options:
+          - opencode
+          - bootstrap
+      version:
+        description: Component version string
+        required: true
+        type: string
+      url:
+        description: HTTPS download URL of the artifact
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 hex of the artifact
+        required: true
+        type: string
+      size:
+        description: Artifact size in bytes
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    permissions:
+      contents: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Git clone
+        uses: actions/checkout@v7
+
+      - name: Publish manifest entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ inputs.component }}
+          VERSION: ${{ inputs.version }}
+          COMPONENT_URL: ${{ inputs.url }}
+          SHA256: ${{ inputs.sha256 }}
+          SIZE: ${{ inputs.size }}
+        run: ./scripts/publish-manifest.sh

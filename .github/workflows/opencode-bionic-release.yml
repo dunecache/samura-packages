@@ -54,3 +54,16 @@ jobs:
           else
             gh release create "$TAG" dist/* --title "OpenCode bionic ${OPENCODE_VER}" --notes "Repacked from pinned Hope2333/opencode-termux release. Contains bin/opencode and lib/opencode/libopencode-crhandler.so; see SHA256SUMS."
           fi
+
+      - name: Update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: opencode
+          VERSION: ${{ inputs.opencode_ver }}
+          COMPONENT_URL: https://github.com/${{ github.repository }}/releases/download/opencode-bionic-${{ inputs.opencode_ver }}/opencode-${{ inputs.opencode_ver }}-aarch64.zip
+        run: |
+          set -euo pipefail
+          VER="${{ inputs.opencode_ver }}"
+          SHA256="$(cut -d' ' -f1 "dist/SHA256SUMS")"
+          SIZE="$(stat -c %s "dist/opencode-${VER}-aarch64.zip")"
+          SHA256="$SHA256" SIZE="$SIZE" ./scripts/publish-manifest.sh
