@@ -78,8 +78,8 @@ PYEOF
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   gh release upload "$TAG" "$WORK/manifest.json" --clobber --repo "$REPO"
 else
-  gh release create "$TAG" "$WORK/manifest.json" --repo "$REPO" \\
-    --title "Samura update manifest (latest channel)" \\
+  gh release create "$TAG" "$WORK/manifest.json" --repo "$REPO" \
+    --title "Samura update manifest (latest channel)" \
     --notes "Fixed-channel manifest.json consumed by samura-app self-update (#12). Do not delete; component releases are tagged separately."
 fi
 echo "manifest published: https://github.com/$REPO/releases/download/$TAG/manifest.json"
