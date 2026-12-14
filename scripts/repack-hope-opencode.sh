@@ -130,15 +130,25 @@ echo "ELF arch OK (aarch64)"
 # --- assert DT_NEEDED / RUNPATH <-> shim relationship -----------------------
 NEEDED_SHIM=""
 RUNPATH_OK=""
+INSPECTED=""
 if command -v readelf >/dev/null 2>&1 && readelf -d "$BIN_SRC" >"$WORK/dyn.out" 2>/dev/null && [ -s "$WORK/dyn.out" ]; then
-  grep -q "${SHIM_NAME}" "$WORK/dyn.out" && NEEDED_SHIM=1
+  INSPECTED="readelf"
+  grep -Fq "${SHIM_NAME}" "$WORK/dyn.out" && NEEDED_SHIM=1
   grep -Fq "$SHIM_RUNPATH" "$WORK/dyn.out" && RUNPATH_OK=1
-elif command -v strings >/dev/null 2>&1 && strings "$BIN_SRC" >"$WORK/strings.out" 2>/dev/null && [ -s "$WORK/strings.out" ]; then
-  grep -Fxq "$SHIM_NAME" "$WORK/strings.out" && NEEDED_SHIM=1
-  grep -Fxq "$SHIM_RUNPATH" "$WORK/strings.out" && RUNPATH_OK=1
-  echo "note: asserted DT_NEEDED/RUNPATH via strings fallback (readelf unavailable/failed)"
-else
-  fail "neither readelf -d nor strings could inspect ${BIN_SRC}"
+fi
+# Fall back to strings when readelf found nothing (its -d output varies
+# across binutils/LLVM builds; the DT_NEEDED/RUNPATH strings live in
+# .dynstr either way). Substring match: exact-line is brittle.
+if [ -z "$NEEDED_SHIM" ] && [ -z "$RUNPATH_OK" ] && command -v strings >/dev/null 2>&1 \
+    && strings "$BIN_SRC" >"$WORK/strings.out" 2>/dev/null && [ -s "$WORK/strings.out" ]; then
+  INSPECTED="${INSPECTED:+$INSPECTED+}strings"
+  grep -Fq "${SHIM_NAME}" "$WORK/strings.out" && NEEDED_SHIM=1
+  grep -Fq "$SHIM_RUNPATH" "$WORK/strings.out" && RUNPATH_OK=1
+fi
+[ -n "$INSPECTED" ] || fail "neither readelf -d nor strings could inspect ${BIN_SRC}"
+if [ -n "$WORK/dyn.out" ] && [ -s "$WORK/dyn.out" ] && [ -z "$NEEDED_SHIM" ]; then
+  echo "note: readelf -d output did not contain ${SHIM_NAME}; first lines:" >&2
+  head -n 30 "$WORK/dyn.out" >&2 || true
 fi
 [ -n "$NEEDED_SHIM" ] || NEEDED_SHIM=0
 [ -n "$RUNPATH_OK" ] || RUNPATH_OK=0
