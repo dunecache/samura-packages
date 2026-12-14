@@ -180,6 +180,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name, mode in entries:
         info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
         info.create_system = 3
+        info.compress_type = zipfile.ZIP_DEFLATED
         info.external_attr = mode << 16
         with open(os.path.join(stage, name), "rb") as fh:
             z.writestr(info, fh.read())
