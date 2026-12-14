@@ -93,6 +93,22 @@ build_package() {
 
 }
 
+# Compute the seed-package dependency closure from the built debs and
+# restrict extraction to it (see scripts/bootstrap-seed-closure.py).
+# Without this, every deb in the output dir is extracted, including
+# subpackages no seed depends on (git-gui/git-gitk drag in tk -> glib ->
+# python -> the X11 stack, defeating seed slimming). Fails loudly if
+# the closure cannot be computed.
+compute_seed_closure_allowlist() {
+	local out="${BOOTSTRAP_TMPDIR}/seed-closure.txt"
+	rm -f "$out"
+	python3 "$TERMUX_SCRIPTDIR/scripts/bootstrap-seed-closure.py" \
+		--debs-dir "$TERMUX_BUILT_DEBS_DIRECTORY" \
+		--seeds "$(IFS=,; echo "${PACKAGES[*]}")" \
+		--out "$out" || return 1
+	[ -s "$out" ] || return 1
+}
+
 # Extract *.deb files to the bootstrap root.
 extract_debs() {
 
@@ -105,6 +121,8 @@ extract_debs() {
 	local file
 
 	cd "$TERMUX_BUILT_DEBS_DIRECTORY"
+
+	compute_seed_closure_allowlist || return 1
 
 	if [ -z "$(ls -A)" ]; then
 		echo $'\n\n\n'"No debs found"
@@ -130,6 +148,11 @@ extract_debs() {
 
 		if [[ "$current_package_name" == *"-static" ]]; then
 			echo "[*] Skipping static package '$deb'..."
+			continue
+		fi
+
+		if ! grep -qx "$current_package_name" "${BOOTSTRAP_TMPDIR}/seed-closure.txt"; then
+			echo "[*] Skipping '$deb' (outside seed closure)..."
 			continue
 		fi
 
