@@ -429,11 +429,14 @@ main() {
 		PACKAGES=()
 		EXTRACTED_PACKAGES=()
 
-		# Seed packages needed by the statically linked OpenCode binary
-		# and its helpers (python proxy/watchdog), plus apt/dpkg for a
-		# future install feature (shipped with no sources enabled, see
-		# below). This is not the full closure: dependencies of these
-		# packages are pulled in automatically; do not list them here.
+		# Seed packages needed by the provisioned bionic OpenCode binary
+		# at runtime: $SHELL (bash) and the tools its shell tool execs
+		# (git, ripgrep, coreutils et al.), plus dpkg solely so the
+		# bootstrap second stage's `dpkg --version` probe keeps working
+		# (no apt frontend ships). Python is NOT seeded: the DNS proxy
+		# that needed it was deleted with the musl stack. This is not
+		# the full closure: dependencies of these packages are pulled
+		# in automatically; do not list them here.
 		PACKAGES+=("bash")
 		PACKAGES+=("dash")
 		PACKAGES+=("coreutils")
@@ -452,9 +455,8 @@ main() {
 		PACKAGES+=("ripgrep")
 		PACKAGES+=("patch")
 		PACKAGES+=("unzip")
-		PACKAGES+=("python")
 		PACKAGES+=("util-linux")
-		PACKAGES+=("apt")
+		PACKAGES+=("dpkg")
 
 		# Handle additional packages.
 		for add_pkg in "${ADDITIONAL_PACKAGES[@]}"; do

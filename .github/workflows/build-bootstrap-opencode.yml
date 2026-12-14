@@ -63,13 +63,20 @@ jobs:
               ln -sfn "$link_target" "$audit_dir/$link_path"
             done < "$audit_dir/SYMLINKS.txt"
           fi
-          for f in bin/bash bin/sh bin/git bin/rg bin/python3 bin/flock bin/apt bin/dpkg etc/tls/cert.pem etc/apt/sources.list var/lib/dpkg/status etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh etc/profile.d/01-termux-bootstrap-second-stage-fallback.sh; do
+          for f in bin/bash bin/sh bin/git bin/rg bin/flock bin/dpkg etc/tls/cert.pem var/lib/dpkg/status etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh etc/profile.d/01-termux-bootstrap-second-stage-fallback.sh; do
             [ -e "$audit_dir/$f" ] || [ -L "$audit_dir/$f" ] || { echo "MISSING $f"; exit 1; }
           done
           if [ -e "$audit_dir/bin/termux-info" ] || [ -L "$audit_dir/bin/termux-info" ]; then
             echo "LEAKED bin/termux-info (termux-tools closure)"
             exit 1
           fi
+          # Slimming contract: no python (proxy deleted), no apt frontend.
+          for leaked in bin/python3 bin/apt; do
+            if [ -e "$audit_dir/$leaked" ] || [ -L "$audit_dir/$leaked" ]; then
+              echo "LEAKED $leaked (slimming regression)"
+              exit 1
+            fi
+          done
           for sources_file in "$audit_dir/etc/apt/sources.list" "$audit_dir/etc/apt/sources.list.d/"*.list; do
             [ -f "$sources_file" ] || continue
             if grep -Eq '^[[:space:]]*deb(-src)?([[:space:]]|$)' "$sources_file"; then
