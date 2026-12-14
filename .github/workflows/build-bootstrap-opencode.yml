@@ -40,9 +40,9 @@ jobs:
       - name: Audit bootstrap archive
         run: |
           command -v unzip >/dev/null || { echo "unzip not found on runner"; exit 1; }
-          test -f bootstrap-aarch64.zip
+          test -f output/bootstrap-aarch64.zip
           audit_dir="$(mktemp -d)"
-          unzip -q bootstrap-aarch64.zip -d "$audit_dir"
+          unzip -q output/bootstrap-aarch64.zip -d "$audit_dir"
           # create_bootstrap_archive strips symlinks from the zip and
           # records them in SYMLINKS.txt as "<target>←<link>" entries.
           # Restore them so presence checks see bin/sh, bin/python3 etc.
@@ -86,5 +86,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: bootstrap-aarch64-${{ github.sha }}
-          path: bootstrap-aarch64.zip
+          path: output/bootstrap-aarch64.zip
           if-no-files-found: error

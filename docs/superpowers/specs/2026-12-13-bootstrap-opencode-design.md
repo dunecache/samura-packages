@@ -159,6 +159,21 @@ them automatically.
      `packages/apt/build.sh:74-80`, so it must be disabled here rather
      than by patching the apt package). Leave already-commented lines
      and the rest of the file intact.
+   - Fix the `-f` cleanup (found via CI run 49044173993): it referenced
+     `TERMUX_BUILT_PACKAGES_DIRECTORY_FOR_ARCH`, whose assignment was
+     removed in 81e751dfa5, so `-f` expanded to `rm -f /*` and aborted
+     under `set -e`. It now removes markers from the single
+     `TERMUX_BUILT_PACKAGES_DIRECTORY` the build actually uses
+     (`scripts/build/termux_step_setup_variables.sh:63`), guarded
+     against an empty value.
+   - Zip destination is `output/bootstrap-<arch>.zip`, not the repo
+     root: the restricted Docker AppArmor profile
+     (`scripts/profile-restricted.apparmor:59-61`) denies writes to the
+     mounted repo root except under `output/**`, which silently lost
+     the zip in CI run 49045487095 (`mv` permission denied, swallowed by
+     the `|| return` call site's `set -e` suppression). The `mv` is now
+     fatal (`|| return 1`) and the workflow reads/uploads from
+     `output/`.
 3. `packages/bash/build.sh`
    - Line 8: remove `termux-tools` from `TERMUX_PKG_DEPENDS`, leaving
      `libandroid-support, libiconv, readline (>= 8.3)`. This patch is
