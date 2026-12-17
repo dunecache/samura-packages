@@ -63,7 +63,7 @@ jobs:
               ln -sfn "$link_target" "$audit_dir/$link_path"
             done < "$audit_dir/SYMLINKS.txt"
           fi
-          for f in bin/bash bin/sh bin/git bin/rg bin/flock bin/dpkg etc/tls/cert.pem var/lib/dpkg/status etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh etc/profile.d/01-termux-bootstrap-second-stage-fallback.sh; do
+          for f in bin/bash bin/sh bin/git bin/ssh bin/ssh-keygen bin/rg bin/flock bin/dpkg etc/tls/cert.pem var/lib/dpkg/status etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh etc/profile.d/01-termux-bootstrap-second-stage-fallback.sh; do
             [ -e "$audit_dir/$f" ] || [ -L "$audit_dir/$f" ] || { echo "MISSING $f"; exit 1; }
           done
           if [ -e "$audit_dir/bin/termux-info" ] || [ -L "$audit_dir/bin/termux-info" ]; then

@@ -478,6 +478,7 @@ main() {
 		PACKAGES+=("termux-exec")
 		PACKAGES+=("ca-certificates")
 		PACKAGES+=("git")
+		PACKAGES+=("openssh")
 		PACKAGES+=("ripgrep")
 		PACKAGES+=("patch")
 		PACKAGES+=("unzip")
